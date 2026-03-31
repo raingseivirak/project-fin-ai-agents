@@ -1,0 +1,25 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir":    "./dist",
+    "rootDir":   "./src",
+    "composite": true,
+    "paths": {
+      "@finai/shared-types": ["../../packages/shared-types/src/index.ts"],
+      "@finai/database":     ["../../packages/database/src/index.ts"],
+      "@finai/agents":       ["../../packages/agents/src/index.ts"],
+      "@finai/calendar":     ["../../packages/calendar/src/index.ts"],
+      "@finai/llm-router":   ["../../packages/llm-router/src/index.ts"],
+      "@finai/llm-router/*": ["../../packages/llm-router/src/*"]
+    }
+  },
+  "references": [
+    { "path": "../../packages/shared-types" },
+    { "path": "../../packages/database" },
+    { "path": "../../packages/agents" },
+    { "path": "../../packages/calendar" },
+    { "path": "../../packages/llm-router" }
+  ],
+  "include":  ["src/**/*"],
+  "exclude":  ["node_modules", "dist"]
+}

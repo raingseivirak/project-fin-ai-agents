@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinAI v2 — Agent Interaction Diagrams</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.6.1/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg:        #080d18;
+      --sidebar:   #0c1120;
+      --panel:     #101827;
+      --border:    #1e2d45;
+      --accent:    #38bdf8;
+      --accent2:   #818cf8;
+      --success:   #34d399;
+      --warn:      #fbbf24;
+      --danger:    #f87171;
+      --text:      #cbd5e1;
+      --text-dim:  #475569;
+      --text-head: #f1f5f9;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; display: flex; height: 100vh; overflow: hidden; }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: 280px; min-width: 280px; background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    #sidebar-header {
+      padding: 20px 16px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    #sidebar-header h1 { font-size: 14px; font-weight: 700; color: var(--text-head); letter-spacing: .5px; }
+    #sidebar-header p  { font-size: 11px; color: var(--text-dim); margin-top: 4px; }
+    #nav { overflow-y: auto; flex: 1; padding: 8px 0; }
+    .nav-group { padding: 12px 16px 4px; font-size: 10px; font-weight: 700; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 16px; cursor: pointer; font-size: 12.5px;
+      color: var(--text-dim); border-left: 2px solid transparent;
+      transition: all .15s;
+    }
+    .nav-item:hover { background: rgba(56,189,248,.06); color: var(--text); }
+    .nav-item.active { background: rgba(56,189,248,.1); color: var(--accent); border-left-color: var(--accent); }
+    .nav-item .icon { font-size: 16px; width: 20px; text-align: center; }
+    .nav-item .badge {
+      margin-left: auto; font-size: 10px; padding: 1px 6px;
+      border-radius: 9px; font-weight: 600;
+    }
+    .badge-blue   { background: rgba(56,189,248,.15); color: var(--accent); }
+    .badge-green  { background: rgba(52,211,153,.15); color: var(--success); }
+    .badge-red    { background: rgba(248,113,113,.15); color: var(--danger); }
+    .badge-amber  { background: rgba(251,191,36,.15);  color: var(--warn); }
+    .badge-purple { background: rgba(129,140,248,.15); color: var(--accent2); }
+
+    /* ── Main area ── */
+    #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    #topbar {
+      padding: 14px 24px; border-bottom: 1px solid var(--border);
+      background: var(--panel); display: flex; align-items: center; gap: 12px;
+    }
+    #topbar h2  { font-size: 16px; font-weight: 700; color: var(--text-head); }
+    #topbar p   { font-size: 12px; color: var(--text-dim); margin-top: 3px; }
+    #tag-row    { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    .tag {
+      font-size: 10px; padding: 2px 8px; border-radius: 999px; font-weight: 600;
+      border: 1px solid; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .tag-blue   { border-color: rgba(56,189,248,.3); color: var(--accent); }
+    .tag-green  { border-color: rgba(52,211,153,.3); color: var(--success); }
+    .tag-red    { border-color: rgba(248,113,113,.3); color: var(--danger); }
+    .tag-amber  { border-color: rgba(251,191,36,.3);  color: var(--warn); }
+    .tag-purple { border-color: rgba(129,140,248,.3); color: var(--accent2); }
+
+    #diagram-area {
+      flex: 1; overflow: auto; padding: 24px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    #diagram-wrap {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 24px; overflow: auto;
+      min-height: 300px; position: relative;
+    }
+    #diagram-wrap svg { max-width: 100%; height: auto; }
+
+    /* legend */
+    #legend {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px 20px;
+    }
+    #legend h3  { font-size: 12px; font-weight: 700; color: var(--text-head); margin-bottom: 10px; }
+    #legend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; }
+    .legend-item { font-size: 11px; color: var(--text-dim); display: flex; gap: 6px; }
+    .legend-item span:first-child { color: var(--accent); font-weight: 600; min-width: 40px; }
+
+    /* loading */
+    #loading { display:flex; align-items:center; justify-content:center; height:200px; color: var(--text-dim); font-size:13px; gap:8px; }
+    .spinner { width:18px; height:18px; border:2px solid var(--border); border-top-color: var(--accent); border-radius:50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════ SIDEBAR ══════════════════ -->
+<div id="sidebar">
+  <div id="sidebar-header">
+    <h1>FinAI v2</h1>
+    <p>Agent Interaction Diagrams</p>
+  </div>
+  <div id="nav">
+    <div class="nav-group">Overview</div>
+    <div class="nav-item active" onclick="show(0)" id="nav-0">
+      <span class="icon">🗺️</span> Event Bus Overview
+      <span class="badge badge-blue">All</span>
+    </div>
+
+    <div class="nav-group">Happy Paths</div>
+    <div class="nav-item" onclick="show(1)" id="nav-1">
+      <span class="icon">🌅</span> Morning → First Trade
+      <span class="badge badge-green">Flow A</span>
+    </div>
+    <div class="nav-item" onclick="show(2)" id="nav-2">
+      <span class="icon">🎯</span> Target Hit → Staged Exit
+      <span class="badge badge-green">Flow D</span>
+    </div>
+    <div class="nav-item" onclick="show(3)" id="nav-3">
+      <span class="icon">🔍</span> Scanner → Signal → Trade
+      <span class="badge badge-green">Flow E</span>
+    </div>
+
+    <div class="nav-group">Reactive Paths</div>
+    <div class="nav-item" onclick="show(4)" id="nav-4">
+      <span class="icon">🛑</span> Stop Hit → Closed
+      <span class="badge badge-red">Flow B</span>
+    </div>
+    <div class="nav-item" onclick="show(5)" id="nav-5">
+      <span class="icon">📰</span> Breaking News → Exit
+      <span class="badge badge-amber">Flow C</span>
+    </div>
+    <div class="nav-item" onclick="show(6)" id="nav-6">
+      <span class="icon">📉</span> Market Crisis Exit
+      <span class="badge badge-red">Critical</span>
+    </div>
+
+    <div class="nav-group">Coordination</div>
+    <div class="nav-item" onclick="show(7)" id="nav-7">
+      <span class="icon">🔒</span> Multi-Goal Conflict
+      <span class="badge badge-purple">Flow F</span>
+    </div>
+    <div class="nav-item" onclick="show(8)" id="nav-8">
+      <span class="icon">📅</span> Earnings Approaching
+      <span class="badge badge-amber">Calendar</span>
+    </div>
+    <div class="nav-item" onclick="show(9)" id="nav-9">
+      <span class="icon">🚨</span> Bad Day Protocol
+      <span class="badge badge-red">Risk</span>
+    </div>
+
+    <div class="nav-group">Advanced</div>
+    <div class="nav-item" onclick="show(10)" id="nav-10">
+      <span class="icon">🌀</span> Social → Squeeze Trade
+      <span class="badge badge-purple">Social</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ MAIN ══════════════════ -->
+<div id="main">
+  <div id="topbar">
+    <div>
+      <h2 id="diagram-title">Event Bus Overview</h2>
+      <p id="diagram-desc">All agent-to-agent connections via the event bus, grouped by layer.</p>
+      <div id="tag-row"></div>
+    </div>
+  </div>
+  <div id="diagram-area">
+    <div id="diagram-wrap"><div id="loading"><div class="spinner"></div>Rendering diagram…</div></div>
+    <div id="legend">
+      <h3>ABBREVIATION LEGEND</h3>
+      <div id="legend-grid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'dark',
+  themeVariables: {
+    background: '#101827',
+    primaryColor: '#1e3a5f',
+    primaryTextColor: '#e2e8f0',
+    primaryBorderColor: '#38bdf8',
+    lineColor: '#38bdf8',
+    secondaryColor: '#1e2d45',
+    tertiaryColor: '#0c1120',
+    noteBkgColor: '#1e3a5f',
+    noteTextColor: '#94a3b8',
+    activationBkgColor: '#1e3a5f',
+    sequenceNumberColor: '#38bdf8',
+    loopTextColor: '#fbbf24',
+    labelTextColor: '#94a3b8',
+  },
+  sequence: {
+    diagramMarginX: 30,
+    diagramMarginY: 20,
+    actorMargin: 60,
+    width: 130,
+    height: 55,
+    boxMargin: 8,
+    messageMargin: 30,
+    mirrorActors: false,
+    showSequenceNumbers: true,
+  },
+  flowchart: { curve: 'basis', nodeSpacing: 40, rankSpacing: 60 }
+});
+
+const ABBREVS = [
+  ['MPSM','MarketPhaseStateMachine'], ['OIA','OvernightIntelligenceAgent'],
+  ['MGA','MorningGameplanAgent'],     ['WBA','WatchlistBuilderAgent'],
+  ['MCA','MarketContextAgent'],       ['RDA','RegimeDetectorAgent'],
+  ['SCAN','ScannerAgent'],            ['SIA','SocialIntelligenceAgent'],
+  ['CAL','CalendarContextAgent'],     ['RBA','ResearchBatchAgent'],
+  ['FA','FundamentalAnalystAgent'],   ['TA','TechnicalAnalystAgent'],
+  ['SA','SentimentAnalystAgent'],     ['HYP','HypothesisAgent'],
+  ['SSC','SignalScorerAgent'],        ['CCA','CorrelationCheckerAgent'],
+  ['RGA','RiskGuardAgent'],           ['SRA','SoftRiskAgent'],
+  ['ORA','OvernightRiskAgent'],       ['ETA','EntryTimingAgent'],
+  ['EXA','ExecutionAgent'],           ['BRS','BrokerRouterService'],
+  ['WMA','WatchlistMonitorAgent'],    ['PMA','PositionMonitorAgent'],
+  ['PWA','PriceWatcherAgent'],        ['TCA','ThesisCheckerAgent'],
+  ['NWA','NewsWatcherAgent'],         ['TSA','TrailingStopAgent'],
+  ['EVA','EvaluatorAgent'],           ['SRV','SessionReviewAgent'],
+  ['MEM','MemoryConsolidatorAgent'],  ['OSM','OrderStateManager'],
+  ['SLM','SymbolLockManager'],        ['BDPS','BadDayProtocolService'],
+  ['ALS','AlertService'],             ['DB','Database'],
+];
+
+const DIAGRAMS = [
+
+// ─── 0: Event Bus Overview ───
+{
+  title: 'Event Bus Overview',
+  desc: 'All agents grouped by layer with their primary event connections. Read as a map of the whole system.',
+  tags: [['blue','31 agents'],['blue','7 services'],['blue','47 events']],
+  legend: true,
+  code: `flowchart TB
+    subgraph PLAN["🌅 Planning Layer"]
+      direction LR
+      OIA["OIA\\nOvernight Intel"]
+      MGA["MGA\\nMorning Gameplan"]
+      WBA["WBA\\nWatchlist Builder"]
+    end
+    subgraph CTX["📊 Market Context Layer"]
+      direction LR
+      MCA["MCA\\nMarket Context"]
+      RDA["RDA\\nRegime Detector"]
+      SCAN["SCAN\\nScanner"]
+      SIA["SIA\\nSocial Intel"]
+      CAL["CAL\\nCalendar"]
+    end
+    subgraph RES["🔬 Research Layer"]
+      direction LR
+      RBA["RBA\\nResearch Batch"]
+      FA["FA\\nFundamental"]
+      TA["TA\\nTechnical"]
+      SA["SA\\nSentiment"]
+    end
+    subgraph SIG["💡 Signal Layer"]
+      direction LR
+      HYP["HYP\\nHypothesis"]
+      SSC["SSC\\nSignal Scorer"]
+      CCA["CCA\\nCorrelation Check"]
+    end
+    subgraph RISK["🛡️ Risk Layer"]
+      direction LR
+      RGA["RGA\\nRisk Guard"]
+      SRA["SRA\\nSoft Risk"]
+      ORA["ORA\\nOvernight Risk"]
+    end
+    subgraph EXEC["⚡ Execution Layer"]
+      direction LR
+      ETA["ETA\\nEntry Timing"]
+      EXA["EXA\\nExecution"]
+      BRS["BRS\\nBroker Router"]
+    end
+    subgraph MON["👁️ Monitoring Layer"]
+      direction LR
+      WMA["WMA\\nWatchlist Mon."]
+      PMA["PMA\\nPosition Mon."]
+      PWA["PWA\\nPrice Watcher"]
+      TCA["TCA\\nThesis Checker"]
+      NWA["NWA\\nNews Watcher"]
+      TSA["TSA\\nTrailing Stop"]
+    end
+    subgraph SVC["⚙️ Core Services"]
+      direction LR
+      OSM["OSM\\nOrder State"]
+      SLM["SLM\\nSymbol Lock"]
+      BDPS["BDPS\\nBad Day Protocol"]
+      ALS["ALS\\nAlerts"]
+    end
+    subgraph LEARN["🧠 Learning Layer"]
+      direction LR
+      EVA["EVA\\nEvaluator"]
+      SRV["SRV\\nSession Review"]
+      MEM["MEM\\nMemory"]
+    end
+
+    OIA -->|OvernightBriefing| MGA
+    MGA -->|DailyGameplan| WBA
+    MGA -->|DailyGameplan| RGA
+    WBA -->|WatchlistEntries| WMA
+    MCA -->|MarketData| RDA
+    RDA -->|RegimeChangedEvent| PMA
+    RDA -->|RegimeChangedEvent| RGA
+    SCAN -->|ScanAlertEvent| RBA
+    SIA -->|SocialSignal| HYP
+    SIA -->|SqueezeAcceleration| RBA
+    CAL -->|EarningsApproachingEvent| PMA
+    RBA --> FA & TA & SA
+    FA & TA & SA -->|Reports| HYP
+    HYP -->|HypothesisCreated| SSC
+    SSC -->|SignalGenerated| CCA
+    SSC -->|BelowThreshold| WMA
+    CCA -->|CheckPassed| RGA
+    RGA -->|RiskApproved| SRA
+    SRA -->|SizedPosition| ETA
+    ETA -->|EntryDecision| EXA
+    EXA -->|OrderSubmitted| OSM
+    OSM -->|OrderFilled| PMA
+    OSM -->|OrderFilled| SLM
+    OSM -->|OrderFilled| CAL
+    WMA -->|EntryTriggerEvent| HYP
+    PWA -->|StopHitEvent| EXA
+    PWA -->|TargetHitEvent| PMA
+    PWA -->|TargetHitEvent| TSA
+    TSA -->|TrailingStopHit| EXA
+    TSA -->|StopAdjusted| PMA
+    NWA -->|BreakingNewsEvent| TCA
+    NWA -->|BreakingNewsEvent| PMA
+    TCA -->|ThesisInvalidated| PMA
+    PMA -->|PositionClosed| EVA
+    PMA -->|PositionClosed| SLM
+    PMA -->|PositionClosed| BDPS
+    BDPS -->|BadDayStepN| RGA
+    BDPS -->|BadDayStepN| WMA
+    EVA -->|Evaluation| MEM
+    SRV -->|SessionReview| MEM
+    MEM -->|StandingLessons| MGA
+    EXA --> BRS
+    RGA & EXA & PMA & BDPS & OSM --> ALS`,
+},
+
+// ─── 1: Morning Routine → First Trade ───
+{
+  title: 'Morning Routine → First Trade',
+  desc: 'Full flow from overnight wake-up through gameplan, pre-market prep, market open observation, and the first trade execution.',
+  tags: [['green','Happy path'],['blue','Flow A'],['amber','~3h duration']],
+  code: `sequenceDiagram
+    participant MPSM as MPSM
+    participant OIA as OIA
+    participant MGA as MGA
+    participant WBA as WBA
+    participant TA as TA
+    participant CAL as CAL
+    participant WMA as WMA
+    participant HYP as HYP
+    participant SSC as SSC
+    participant RGA as RGA
+    participant SRA as SRA
+    participant ETA as ETA
+    participant EXA as EXA
+    participant OSM as OSM
+    participant SLM as SLM
+    participant PMA as PMA
+
+    Note over MPSM,PMA: 06:30 — Market is CLOSED
+
+    MPSM->>OIA: Scheduled trigger 06:30
+    activate OIA
+    OIA->>OIA: Fetch futures, FX, overnight news, earnings
+    OIA-->>MGA: OvernightBriefing { mood, headlines, fxMoves }
+    deactivate OIA
+
+    activate MGA
+    MGA->>MGA: Read briefing + FI shorts + calendar + lessons
+    MGA-->>WBA: DailyGameplan { bias:BULL, setups, ifThenRules, maxLoss:2000 }
+    deactivate MGA
+
+    activate WBA
+    WBA->>WBA: Score + rank symbols for today
+    WBA-->>WMA: WatchlistEntries [ ERIC B trigger@96.20, VOLV B trigger@280.50 ]
+    deactivate WBA
+
+    Note over MPSM,PMA: 08:45 — PRE_MARKET_PREP phase
+
+    MPSM->>TA: PreMarketPrepStarted
+    MPSM->>CAL: PreMarketPrepStarted
+    activate TA
+    TA->>TA: Fetch OHLCV daily+1h+15m, calc indicators, key levels
+    TA-->>HYP: TechnicalBriefings stored in DB
+    deactivate TA
+    activate CAL
+    CAL->>CAL: Check earnings/dividends/macro for watchlist symbols
+    CAL-->>MGA: No earnings alerts today
+    deactivate CAL
+
+    Note over MPSM,PMA: 09:00 — MARKET_OPEN (observation only — no entries for 30 min)
+
+    MPSM->>WMA: MarketOpenedEvent
+    MPSM->>PMA: MarketOpenedEvent
+    activate WMA
+    WMA->>WMA: Begin polling watchlist symbols every 15s
+
+    Note over WMA: 09:00–09:30 RiskGuard blocks entries during MARKET_OPEN phase
+
+    Note over MPSM,PMA: 09:30 — Phase → INTRADAY_NORMAL
+
+    MPSM->>RGA: Phase = INTRADAY_NORMAL (entries now allowed)
+
+    loop Every 15 seconds
+      WMA->>WMA: poll ERIC B price
+    end
+
+    Note over WMA: 09:47 — ERIC B crosses 96.25 on volume 2.1x
+
+    WMA-->>HYP: EntryTriggerEvent { symbol:ERIC B, price:96.27 }
+    deactivate WMA
+
+    activate HYP
+    HYP->>HYP: Read stored research + social signal + gameplan bias
+    HYP-->>SSC: HypothesisCreated { direction:LONG, stop:94.70, t1:99.00, confidence:0.81 }
+    deactivate HYP
+
+    activate SSC
+    SSC->>SSC: Score vs gameplan bias + threshold check (0.81 ≥ 0.70 ✓)
+    SSC-->>RGA: SignalGenerated { score:0.81, pattern:ORB_BREAKOUT }
+    deactivate SSC
+
+    activate RGA
+    RGA->>RGA: Hard rules — market hours ✓ phase ✓ daily loss 0 ✓ max positions ✓
+    RGA-->>SRA: RiskApproved
+    deactivate RGA
+
+    activate SRA
+    SRA->>SRA: Size by ATR + riskAppetite — 8,500 SEK, 88 shares
+    SRA-->>ETA: SizedPositionEvent { size:88, riskSEK:141 }
+    deactivate SRA
+
+    activate ETA
+    ETA->>ETA: Price just broke — enter at market NOW
+    ETA-->>EXA: EntryDecision { timing:NOW, type:MARKET }
+    deactivate ETA
+
+    activate EXA
+    EXA->>EXA: Check broker health (Nordnet ✓)
+    EXA->>OSM: Submit BUY 88 ERIC B @ market
+    deactivate EXA
+
+    activate OSM
+    OSM->>OSM: PENDING → SUBMITTED
+    OSM->>OSM: SUBMITTED → FILLED @ 96.30
+    OSM-->>PMA: OrderFilledEvent { symbol:ERIC B, fill:96.30, qty:88 }
+    OSM-->>SLM: OrderFilledEvent
+    OSM-->>CAL: OrderFilledEvent
+    deactivate OSM
+
+    activate SLM
+    SLM->>SLM: Acquire lock on ERIC B for Goal A
+    deactivate SLM
+
+    activate PMA
+    PMA->>PMA: Add position — activate PriceWatcher + ThesisChecker
+    Note over PMA: Position OPEN. Stop: 94.70. T1: 99.00. T2: 101.50.
+    deactivate PMA`,
+},
+
+// ─── 2: Target Hit → Staged Exit ───
+{
+  title: 'Target Hit → Staged Exit',
+  desc: 'Position hits Target 1, system sells 1/3, moves stop to breakeven, then trails the runner to Target 2 and beyond.',
+  tags: [['green','Happy path'],['blue','Flow D'],['green','Profitable']],
+  code: `sequenceDiagram
+    participant PWA as PWA
+    participant PMA as PMA
+    participant TSA as TSA
+    participant EXA as EXA
+    participant OSM as OSM
+    participant ALS as ALS
+    participant User as 👤 User
+
+    Note over PWA,User: Position: 88 shares ERIC B @ 96.30. T1=99.00, T2=101.50, Stop=94.70
+
+    loop Every 15 seconds
+      PWA->>PWA: poll ERIC B — 97.50, 98.10, 98.60...
+    end
+
+    Note over PWA: 13:41 — Price 99.08 ≥ Target 1 (99.00)
+
+    PWA-->>PMA: TargetHitEvent { target:T1, price:99.08 }
+    PWA-->>TSA: TargetHitEvent { target:T1, price:99.08 }
+
+    activate TSA
+    TSA->>TSA: T1 hit → schedule stop move to breakeven
+    deactivate TSA
+
+    activate PMA
+    PMA->>PMA: Read exitPlan { t1Fraction:0.33 } — sell 29 shares
+    PMA-->>User: PendingAction { "Sell 29 ERIC B @ market (+2.9%). Move stop to 96.30 (breakeven). Auto in 60s" }
+    deactivate PMA
+
+    ALS-->>User: 🟠 HIGH — Target 1 hit on ERIC B
+
+    alt User approves (or 60s elapses)
+      User-->>EXA: Approved (or auto-execute)
+      activate EXA
+      EXA->>OSM: SELL 29 ERIC B @ market
+      OSM-->>EXA: Filled @ 99.05
+      deactivate EXA
+      activate TSA
+      TSA->>TSA: Move stop 94.70 → 96.30 (breakeven). Log StopAdjustedEvent.
+      deactivate TSA
+      Note over PMA: Position reduced to 59 shares. Trade now free (worst case = breakeven).
+    else User rejects
+      Note over PMA: User holds full position. No stop move.
+    end
+
+    loop Price continues rising
+      PWA->>PWA: 99.80, 100.40, 101.10...
+    end
+
+    Note over PWA: 14:55 — Price 101.63 ≥ Target 2 (101.50)
+
+    PWA-->>PMA: TargetHitEvent { target:T2, price:101.63 }
+    PWA-->>TSA: TargetHitEvent { target:T2, price:101.63 }
+
+    PMA-->>User: PendingAction { "Sell 29 more ERIC B @ market (+5.5%). Activate trailing stop on 30 runner shares (2%). Auto in 60s" }
+    ALS-->>User: 🟠 HIGH — Target 2 hit on ERIC B
+
+    EXA->>OSM: SELL 29 ERIC B @ market
+    OSM-->>EXA: Filled @ 101.55
+
+    activate TSA
+    TSA->>TSA: Activate trailing stop on 30 shares. Initial trail stop = 101.55 × 0.98 = 99.52
+    deactivate TSA
+
+    loop TSA updates trail on each price tick
+      PWA->>TSA: PriceTick { price:102.10 }
+      TSA->>TSA: New high 102.10 → trail stop = 102.10 × 0.98 = 100.06
+      PWA->>TSA: PriceTick { price:103.20 }
+      TSA->>TSA: New high 103.20 → trail stop = 103.20 × 0.98 = 101.14
+    end
+
+    Note over PWA: 15:20 — Price pulls back to 101.08 < trailing stop 101.14
+
+    TSA-->>EXA: TrailingStopHitEvent { stopPrice:101.14, currentPrice:101.08 }
+
+    activate EXA
+    EXA->>OSM: SELL 30 ERIC B @ market (instant — no approval window)
+    OSM-->>EXA: Filled @ 101.06
+    deactivate EXA
+
+    ALS-->>User: ✅ Trade closed. P&L: +427 SEK across 3 tranches.`,
+},
+
+// ─── 3: Scanner → Signal → Trade ───
+{
+  title: 'Scanner Alert → Research → Trade',
+  desc: 'ScannerAgent finds an unexpected setup mid-session. Orchestrator evaluates eligibility, triggers on-demand research, and if score qualifies, executes the trade.',
+  tags: [['blue','Flow E'],['amber','Mid-session'],['purple','Scanner-originated']],
+  code: `sequenceDiagram
+    participant SCAN as SCAN
+    participant ORC as 🎯 Orchestrator
+    participant SIA as SIA
+    participant RBA as RBA
+    participant HYP as HYP
+    participant SSC as SSC
+    participant CCA as CCA
+    participant RGA as RGA
+    participant SRA as SRA
+    participant ETA as ETA
+    participant EXA as EXA
+    participant WMA as WMA
+    participant ALS as ALS
+    participant User as 👤 User
+
+    Note over SCAN,User: 10:31 — Intraday scan cycle
+
+    activate SCAN
+    SCAN->>SCAN: Scan: unusual volume, VWAP reclaims, ORB breakouts
+    SCAN->>SCAN: KINV B — volume 3.4x avg, VWAP reclaim, social spike
+    SCAN-->>ORC: ScanAlertEvent { symbol:KINV B, trigger:VOLUME_VWAP_RECLAIM }
+    deactivate SCAN
+
+    activate ORC
+    ORC->>ORC: Eligibility check — in registry? ✓ — in avoidList? ✗ — fits goal criteria? ✓
+    ORC->>SIA: Fetch social signal for KINV B
+    SIA-->>ORC: SocialSignal { discussionVelocity:280%, longPct:65% }
+    ORC-->>RBA: ResearchRequestedEvent { symbols:[KINV B], reason:SCANNER_ALERT }
+    deactivate ORC
+
+    activate RBA
+    par Parallel research
+      RBA->>RBA: spawn FundamentalAnalystAgent
+      RBA->>RBA: spawn TechnicalAnalystAgent
+      RBA->>RBA: spawn SentimentAnalystAgent
+    end
+    Note over RBA: All three run concurrently
+    RBA-->>HYP: ResearchCompletedEvent { reports:[fundamental, technical, sentiment] }
+    deactivate RBA
+
+    activate HYP
+    HYP->>HYP: Build thesis from all reports + social signal + gameplan
+    HYP-->>SSC: HypothesisCreated { confidence:0.74, pattern:VWAP_RECLAIM }
+    deactivate HYP
+
+    activate SSC
+    SSC->>SSC: Score 0.74 ≥ threshold 0.70 ✓
+    SSC-->>CCA: SignalGenerated { score:0.74 }
+    deactivate SSC
+
+    activate CCA
+    CCA->>CCA: Check correlation vs held positions — KINV B low correlation ✓
+    CCA-->>RGA: CorrelationCheckPassed
+    deactivate CCA
+
+    activate RGA
+    RGA->>RGA: Hard rules all pass
+    RGA-->>SRA: RiskApproved
+    deactivate RGA
+
+    SRA-->>ETA: SizedPositionEvent { size:52 shares, note:SCANNER_ORIGIN }
+    ETA-->>ALS: PendingAction { origin:SCANNER, autoWindow:90s, "Buy 52 KINV B @ 194.50" }
+
+    ALS-->>User: 🔵 MEDIUM — Scanner found: KINV B VWAP reclaim setup
+
+    alt User approves within 90s
+      User-->>EXA: Approved
+      EXA->>EXA: Route to Nordnet (XSTO)
+      EXA-->>User: ✅ Bought 52 KINV B @ 194.60
+    else User rejects OR 90s expires without response
+      Note over SSC,WMA: Signal expires — no trade
+    end`,
+},
+
+// ─── 4: Stop Hit ───
+{
+  title: 'Stop Hit → Position Closed → Evaluation',
+  desc: 'Hard stop-loss hit. Instant code-level execution with no LLM delay. Cancels pending orders first, records slippage, triggers evaluation.',
+  tags: [['red','Critical path'],['red','Flow B'],['red','Zero LLM latency']],
+  code: `sequenceDiagram
+    participant PWA as PWA
+    participant EXA as EXA
+    participant OSM as OSM
+    participant SLM as SLM
+    participant BDPS as BDPS
+    participant WMA as WMA
+    participant EVA as EVA
+    participant ALS as ALS
+    participant User as 👤 User
+
+    Note over PWA,User: Position: 71 VOLV B @ 281.50. Stop: 278.00. Currently 279.80.
+
+    loop Every 15 seconds
+      PWA->>PWA: Poll VOLV B — 279.80
+    end
+
+    Note over PWA: Next poll: price 277.60 — BELOW stop 278.00
+
+    activate PWA
+    PWA->>PWA: price 277.60 < stop 278.00 → gap through stop by 0.40
+    PWA-->>EXA: StopHitEvent { stopPrice:278.00, currentPrice:277.60, gapBelow:0.40, correlationId:X }
+    deactivate PWA
+
+    Note over EXA,User: ⚡ HARD REACTION — no LLM, no approval window, instant execution
+
+    activate EXA
+    EXA->>OSM: cancelAllPending(VOLV B) — cancel any open partial-sell orders first
+    OSM-->>EXA: All pending cancelled ✓
+    EXA->>EXA: Place MARKET SELL 71 shares (not limit — we accept slippage)
+    EXA->>OSM: Submit SELL 71 VOLV B @ market
+    deactivate EXA
+
+    activate OSM
+    OSM->>OSM: PENDING → SUBMITTED → FILLED @ 277.40
+    Note over OSM: Slippage: stop 278.00, fill 277.40 = -0.60 SEK/share
+    OSM-->>SLM: OrderFilledEvent (SELL) { correlationId:X }
+    OSM-->>BDPS: OrderFilledEvent (SELL) { correlationId:X }
+    OSM-->>EVA: PositionClosedEvent { pnl:-296 SEK, correlationId:X }
+    deactivate OSM
+
+    activate SLM
+    SLM->>SLM: Release symbol lock on VOLV B
+    deactivate SLM
+
+    activate BDPS
+    BDPS->>BDPS: Record loss 296 SEK. Total today: 420 SEK. maxLoss: 2000.
+    BDPS->>BDPS: consecutiveLosses: 1. Step 1 threshold: 2. Not triggered yet.
+    deactivate BDPS
+
+    WMA->>WMA: StopHitEvent received → VOLV B cooldown for 60 min (no re-entry)
+    ALS-->>User: 🔴 CRITICAL — Stop hit: Sold 71 VOLV B @ 277.40. Loss: -296 SEK. Slippage: 42 SEK.
+
+    activate EVA
+    EVA->>EVA: Async — score trade across 4 dimensions
+    EVA-->>User: (post-session) Evaluation: Research 7/10, Signal 6/10, Risk 8/10, Execution 7/10
+    deactivate EVA`,
+},
+
+// ─── 5: Breaking News → Exit ───
+{
+  title: 'Breaking News → Thesis Check → Exit',
+  desc: 'NewsWatcher detects negative news on a held symbol. ThesisChecker immediately evaluates. If thesis is invalidated, a 45-second auto-execute window fires.',
+  tags: [['amber','Reactive'],['amber','Flow C'],['amber','45s window']],
+  code: `sequenceDiagram
+    participant NWA as NWA
+    participant PMA as PMA
+    participant TCA as TCA
+    participant EXA as EXA
+    participant OSM as OSM
+    participant ALS as ALS
+    participant User as 👤 User
+
+    Note over NWA,User: 11:15 — ERIC B position open, +1.6% unrealized. NWA polls every 2 min.
+
+    activate NWA
+    NWA->>NWA: Poll news for held symbols
+    NWA->>NWA: Found: "Ericsson varnar för svagare Q1-marginaler" (Nordnet news)
+    NWA->>NWA: Lookup aliases — "Ericsson" → ERIC B ✓
+    NWA->>NWA: Sentiment LLM (Ollama) → NEGATIVE 0.87
+    NWA-->>PMA: BreakingNewsEvent { symbol:ERIC B, sentiment:NEGATIVE, urgency:HIGH, correlationId:Y }
+    NWA-->>ALS: BreakingNewsEvent (for user notification)
+    deactivate NWA
+
+    ALS-->>User: 🟠 HIGH — Breaking news on ERIC B (Q1 margin warning)
+
+    activate PMA
+    PMA->>TCA: Immediate thesis check triggered (overrides 15-min schedule)
+    deactivate PMA
+
+    activate TCA
+    TCA->>TCA: Read original thesis: "Q4 beat + ORB breakout momentum"
+    TCA->>TCA: Read news: "Q1 margin warning — forward guidance negative"
+    Note over TCA: LLM call (claude-sonnet) — research_analysis
+    TCA->>TCA: "Q1 warning directly contradicts bullish thesis. Thesis INVALIDATED."
+    TCA-->>PMA: ThesisInvalidatedEvent { reason:"Q1 guidance negative", recommendation:EXIT_FULL, correlationId:Y }
+    deactivate TCA
+
+    activate PMA
+    PMA->>PMA: Create PendingAction type=THESIS_INVALIDATED
+    PMA->>PMA: autoExecuteWindowMs = 45,000 (45 seconds)
+    PMA-->>User: PendingAction { "ERIC B thesis invalidated — Q1 warning. Sell 88 shares @ market. P&L if exit now: +132 SEK. Auto-executes in 45s." }
+    deactivate PMA
+
+    ALS-->>User: 🟠 HIGH — Thesis invalidated. Action required within 45s.
+
+    alt User does NOT respond within 45 seconds
+      Note over PMA,User: 45 seconds elapse — auto-execute fires
+      PMA-->>EXA: Auto-execute SELL 88 ERIC B
+      activate EXA
+      EXA->>OSM: SELL 88 ERIC B @ market
+      OSM-->>EXA: Filled @ 97.45 (some slippage — stock moving on news)
+      deactivate EXA
+      ALS-->>User: ✅ Auto-executed: Sold 88 ERIC B @ 97.45. P&L: +101 SEK. (Slippage cost 31 SEK vs mid-price)
+    else User approves early
+      User-->>EXA: Approve sell
+      EXA->>OSM: SELL 88 ERIC B @ market
+    else User rejects (overrides system)
+      Note over PMA: User takes manual control. No auto action. Alert logged.
+    end`,
+},
+
+// ─── 6: Market Crisis ───
+{
+  title: 'Market Crisis → Hard Exit All Longs',
+  desc: 'OMXS30 drops 3%+ triggering MARKET_CRISIS phase. RiskGuard immediately closes all long positions at market — no LLM, no approval, no exceptions.',
+  tags: [['red','Emergency path'],['red','MARKET_CRISIS'],['red','Hard rule']],
+  code: `sequenceDiagram
+    participant MCA as MCA
+    participant RDA as RDA
+    participant MPSM as MPSM
+    participant RGA as RGA
+    participant PMA as PMA
+    participant EXA as EXA
+    participant OSM as OSM
+    participant BDPS as BDPS
+    participant ALS as ALS
+    participant User as 👤 User
+
+    Note over MCA,User: 14:00 — Holding ERIC B (+2.1%) and KINV B (+0.8%)
+
+    loop Every 60 seconds
+      MCA->>MCA: Poll OMXS30, A/D ratio, VIX
+    end
+
+    Note over MCA: 14:01 — OMXS30 -2.3%. 14:07 — OMXS30 -3.1% in 8 min
+
+    activate MCA
+    MCA->>MCA: -3.1% in under 30 min → CRISIS threshold breached
+    MCA-->>RDA: MarketCrisisEvent { indexDrop:3.1pct, duration:8min }
+    deactivate MCA
+
+    activate RDA
+    RDA-->>MPSM: Regime → MARKET_CRISIS
+    deactivate RDA
+
+    activate MPSM
+    MPSM->>MPSM: Phase transition: INTRADAY_VOLATILE → MARKET_CRISIS
+    MPSM-->>RGA: PhaseChangedEvent { phase:MARKET_CRISIS }
+    MPSM-->>PMA: MarketCrisisEvent
+    deactivate MPSM
+
+    ALS-->>User: 🔴 CRITICAL — MARKET CRISIS DETECTED. OMXS30 -3.1%. Closing all longs.
+
+    Note over RGA,User: ⚡ HARD RULE — Code-level, not LLM. Executes immediately.
+
+    activate RGA
+    RGA->>RGA: MARKET_CRISIS rule: CLOSE ALL LONG POSITIONS AT MARKET. No approval window.
+    RGA-->>EXA: CloseAllLongsEvent { reason:MARKET_CRISIS }
+    deactivate RGA
+
+    activate EXA
+    EXA->>EXA: Get all open long positions: [ERIC B: 88 shares, KINV B: 52 shares]
+    par Close all simultaneously
+      EXA->>OSM: SELL 88 ERIC B @ market
+      EXA->>OSM: SELL 52 KINV B @ market
+    end
+    OSM-->>EXA: ERIC B filled @ 97.20
+    OSM-->>EXA: KINV B filled @ 193.40
+    deactivate EXA
+
+    activate BDPS
+    BDPS->>BDPS: Record session loss. Update daily P&L.
+    deactivate BDPS
+
+    activate PMA
+    PMA->>PMA: All positions closed. Portfolio = cash.
+    deactivate PMA
+
+    ALS-->>User: 🔴 All positions closed. Portfolio in cash. MARKET_CRISIS active — no new entries allowed for session.
+
+    Note over MPSM,User: System stays in MARKET_CRISIS until end of session. RiskGuard blocks all new entries.`,
+},
+
+// ─── 7: Multi-Goal Conflict ───
+{
+  title: 'Multi-Goal Symbol Conflict',
+  desc: 'Two active goals both want to trade ERIC B simultaneously. SymbolLockManager ensures only one wins. When Goal A exits, Goal B re-evaluates freshly.',
+  tags: [['purple','Coordination'],['purple','Flow F'],['blue','SymbolLockManager']],
+  code: `sequenceDiagram
+    participant GA as 🎯 Goal A Orch.
+    participant GB as 🎯 Goal B Orch.
+    participant SLM as SLM
+    participant RBA as RBA
+    participant EXA as EXA
+    participant OSM as OSM
+    participant ALS as ALS
+
+    Note over GA,ALS: Both Goal A and Goal B running concurrently. Both want ERIC B.
+
+    par Goal A and Goal B signal simultaneously
+      GA->>SLM: acquire("ERIC B", goalA)
+      GB->>SLM: acquire("ERIC B", goalB)
+    end
+
+    activate SLM
+    SLM->>SLM: ERIC B free — Goal A request arrived first (or A has priority)
+    SLM-->>GA: Lock acquired ✓
+    SLM-->>GB: Lock DENIED — ERIC B held by Goal A
+    deactivate SLM
+
+    activate GA
+    GA->>EXA: Proceed with BUY ERIC B
+    EXA->>OSM: Submit order
+    OSM-->>GA: Filled @ 96.30
+    deactivate GA
+
+    activate GB
+    GB->>GB: SignalRejectedEvent reason:SYMBOL_LOCKED
+    GB->>GB: Add ERIC B to watchlist with status WAITING_FOR_LOCK
+    ALS-->>GB: (logged) Goal B: ERIC B unavailable — watching for release
+    deactivate GB
+
+    Note over GA,ALS: ... time passes — Goal A's stop gets hit or target reached ...
+
+    GA->>OSM: SELL 88 ERIC B @ market (stop hit)
+    OSM-->>SLM: PositionClosedEvent { symbol:ERIC B, goalId:goalA }
+
+    activate SLM
+    SLM->>SLM: Release lock on ERIC B
+    SLM-->>GB: SymbolLockReleasedEvent { symbol:ERIC B }
+    deactivate SLM
+
+    activate GB
+    GB->>GB: ERIC B available — re-evaluate thesis (market may have changed)
+    GB->>RBA: ResearchRequestedEvent { symbols:[ERIC B], reason:LOCK_RELEASED }
+    RBA-->>GB: Fresh research results
+    GB->>GB: Is thesis still valid after Goal A's exit?
+
+    alt Thesis still valid
+      GB->>EXA: Proceed with fresh entry
+      Note over GB: Goal B enters with up-to-date thesis
+    else Market conditions changed
+      GB->>GB: Signal discarded. Monitoring continues.
+    end
+    deactivate GB`,
+},
+
+// ─── 8: Earnings Approaching ───
+{
+  title: 'Earnings Approaching → Position Reduction',
+  desc: 'CalendarContextAgent fires when a held symbol has earnings in 2 days. System schedules a position reduction before the earnings risk window, with a time-based pending action.',
+  tags: [['amber','Calendar-driven'],['amber','Earnings risk'],['blue','Scheduled action']],
+  code: `sequenceDiagram
+    participant CAL as CAL
+    participant PMA as PMA
+    participant ORA as ORA
+    participant EXA as EXA
+    participant OSM as OSM
+    participant ALS as ALS
+    participant User as 👤 User
+
+    Note over CAL,User: VOLV B position open (+3.8%). Earnings in 2 days after close.
+
+    Note over CAL: 08:45 — PreMarketPrepStarted
+
+    activate CAL
+    CAL->>CAL: Check earnings calendar for all held + watchlist symbols
+    CAL->>CAL: VOLV B: earnings in 2 days AFTER_CLOSE. Avg historical move: ±5.8%.
+    CAL-->>PMA: EarningsApproachingEvent { symbol:VOLV B, daysUntil:2, timing:AFTER_CLOSE, avgMove:5.8 }
+    CAL-->>ALS: EarningsApproachingEvent (medium priority notification)
+    deactivate CAL
+
+    ALS-->>User: 🟡 MEDIUM — VOLV B earnings in 2 days. Avg move ±5.8%. Review position.
+
+    activate PMA
+    PMA->>PMA: Assess earnings risk vs current P&L (+3.8%)
+    PMA->>PMA: Policy: never hold full position through earnings
+    PMA->>PMA: Create SCHEDULED PendingAction for 14:30 today
+    PMA-->>User: Upcoming Action (not urgent yet) — "Reduce VOLV B 50% by 14:30. Earnings in 2 days."
+    deactivate PMA
+
+    Note over CAL,User: ... trading day continues ...
+
+    Note over ORA: 15:00 — OvernightRiskAgent scheduled run
+
+    activate ORA
+    ORA->>ORA: Review all positions for overnight risk
+    ORA->>ORA: VOLV B: earnings tomorrow. Recommend reduce to 25% (more conservative than 50%).
+    ORA-->>PMA: OvernightAssessment { symbol:VOLV B, recommendation:REDUCE_75PCT }
+    deactivate ORA
+
+    Note over PMA: 14:30 — Scheduled PendingAction fires
+
+    activate PMA
+    PMA-->>User: PendingAction { "Sell 35 VOLV B (50%) @ market — earnings in 2 days. Auto in 5 min." }
+    deactivate PMA
+
+    ALS-->>User: 🟠 HIGH — Earnings reduction scheduled. 5 min to cancel.
+
+    alt User approves or 5 min elapses
+      EXA->>OSM: SELL 35 VOLV B @ market
+      OSM-->>EXA: Filled @ 292.40
+      ALS-->>User: ✅ Reduced VOLV B to 35 shares. Remaining position held with tight stop.
+    else User cancels
+      Note over User: User takes manual control of earnings management
+    end
+
+    Note over CAL,User: Post-earnings (next morning):
+
+    CAL->>CAL: Poll after-hours: VOLV B +4.2% on earnings beat
+    CAL-->>PMA: EarningsResultEvent { symbol:VOLV B, result:BEAT, ahMove:+4.2pct }
+    PMA-->>User: 🟢 VOLV B beat earnings. +4.2% after-hours. Tomorrow plan: sell on gap-up open OR add on pullback to VWAP.`,
+},
+
+// ─── 9: Bad Day Protocol ───
+{
+  title: 'Bad Day Protocol Progression',
+  desc: 'Three consecutive losses trigger progressive protocol steps. System reduces size (Step 1), goes minimal (Step 2), then halts all trading for the session (Step 3).',
+  tags: [['red','Risk management'],['red','Protocol'],['amber','Configurable']],
+  code: `sequenceDiagram
+    participant OSM as OSM
+    participant BDPS as BDPS
+    participant RGA as RGA
+    participant WMA as WMA
+    participant SCAN as SCAN
+    participant SRV as SRV
+    participant ALS as ALS
+    participant User as 👤 User
+
+    Note over OSM,User: Rough day. Loss 1: -180 SEK (stop hit). Loss 2: -240 SEK.
+
+    OSM-->>BDPS: PositionClosedEvent { pnl:-180 }
+    activate BDPS
+    BDPS->>BDPS: consecutiveLosses:1. Step 1 threshold:2. Not yet.
+    deactivate BDPS
+
+    OSM-->>BDPS: PositionClosedEvent { pnl:-240 }
+    activate BDPS
+    BDPS->>BDPS: consecutiveLosses:2 ≥ threshold:2 → STEP 1 TRIGGERED
+    BDPS-->>RGA: BadDayStep1Event { totalLoss:420, step:1 }
+    BDPS-->>ALS: BadDayStep1Event
+    deactivate BDPS
+
+    ALS-->>User: 🟠 BAD DAY STEP 1 — 2 consecutive losses. New positions sized at 50%.
+    RGA->>RGA: Apply: maxPositionSize × 0.50 for all new signals
+
+    Note over BDPS,User: Third stop hit — Loss 3: -480 SEK. Total: 900 SEK.
+
+    OSM-->>BDPS: PositionClosedEvent { pnl:-480 }
+    activate BDPS
+    BDPS->>BDPS: consecutiveLosses:3 ≥ threshold:3 → STEP 2
+    BDPS->>BDPS: dailyLoss:900 SEK / 50000 = 1.8% — also checking step thresholds
+    BDPS-->>RGA: BadDayStep2Event { totalLoss:900, step:2 }
+    BDPS-->>ALS: BadDayStep2Event
+    deactivate BDPS
+
+    ALS-->>User: 🟠 BAD DAY STEP 2 — 3 consecutive losses. Size 25%. Only A+ setups (score ≥ 0.85).
+    RGA->>RGA: Apply: maxPositionSize × 0.25. minSignalScore: 0.85.
+
+    Note over BDPS,User: Fourth stop hit — Loss 4: -370 SEK. Total: 1,270 SEK.
+
+    OSM-->>BDPS: PositionClosedEvent { pnl:-370 }
+    activate BDPS
+    BDPS->>BDPS: totalLoss:1270 / 50000 = 2.5% ≥ step3Threshold:2.5% → STEP 3
+    BDPS-->>RGA: BadDayStep3Event { totalLoss:1270, step:3 }
+    BDPS-->>WMA: BadDayStep3Event
+    BDPS-->>SCAN: BadDayStep3Event
+    BDPS-->>ALS: BadDayStep3Event
+    deactivate BDPS
+
+    activate RGA
+    RGA->>RGA: STEP 3: noNewPositions = true. Block all new entry signals.
+    deactivate RGA
+    activate WMA
+    WMA->>WMA: Paused — no entry triggers will fire for rest of session.
+    deactivate WMA
+    activate SCAN
+    SCAN->>SCAN: Paused — no scan alerts for rest of session.
+    deactivate SCAN
+
+    ALS-->>User: 🔴 BAD DAY STEP 3 — Daily loss 2.5%. NO NEW TRADES for rest of session. Open positions still monitored.
+
+    Note over BDPS,User: Session close (17:30)
+
+    BDPS-->>SRV: SessionEndedEvent { totalLoss:1270, trades:4, wins:0 }
+    activate SRV
+    SRV->>SRV: Analyse: all losses from early entries before setup confirmed
+    SRV->>SRV: Recommendation: raise entry threshold to 0.85 for first trade tomorrow
+    SRV-->>User: 📋 Session review: 0/4 win rate. Pattern: premature entries. Tomorrow recommendation logged.
+    deactivate SRV`,
+},
+
+// ─── 10: Social Intelligence → Squeeze ───
+{
+  title: 'Social Intelligence → Squeeze Trade',
+  desc: 'SocialIntelligenceAgent detects unusual Shareville activity + FI institutional short. Signal is initially below threshold but monitored. When squeeze accelerates, a fresh research cycle fires and the trade executes.',
+  tags: [['purple','Social data'],['purple','Shareville + FI'],['blue','Flow G']],
+  code: `sequenceDiagram
+    participant SIA as SIA
+    participant ORC as 🎯 Orchestrator
+    participant RBA as RBA
+    participant HYP as HYP
+    participant SSC as SSC
+    participant WMA as WMA
+    participant RGA as RGA
+    participant EXA as EXA
+    participant ALS as ALS
+    participant User as 👤 User
+
+    Note over SIA,User: 11:00 — Routine SocialIntelligenceAgent refresh (every 15 min)
+
+    activate SIA
+    SIA->>SIA: Shareville SWMA: discussion +340%, long ratio 62→71% in 2h
+    SIA->>SIA: Nordnet: SWMA #4 most-bought today
+    SIA->>SIA: FI short data: new position Gladiator AM 0.8% (filed yesterday)
+    SIA->>SIA: Telegram mentions: +280% in 1 hour
+    SIA->>SIA: Compute: squeezeScore = 6.2 / 10
+    SIA-->>ORC: UnusualSocialActivityEvent { symbol:SWMA, squeezeScore:6.2 }
+    deactivate SIA
+
+    activate ORC
+    ORC->>ORC: Eligibility: registry ✓, avoidList ✗, goal criteria ✓
+    ORC-->>RBA: ResearchRequestedEvent { symbols:[SWMA], reason:SOCIAL_SPIKE }
+    deactivate ORC
+
+    activate RBA
+    RBA->>RBA: Run fundamental + technical + sentiment (parallel)
+    RBA-->>HYP: ResearchCompleted
+    deactivate RBA
+
+    activate HYP
+    HYP->>HYP: Fundamental OK. Technical: near 52w resistance, RSI 67. No catalyst.
+    HYP->>HYP: Score: 0.61 — social spike without fundamental catalyst. Below threshold.
+    HYP-->>SSC: HypothesisCreated { confidence:0.61 }
+    deactivate HYP
+
+    activate SSC
+    SSC->>SSC: 0.61 < threshold 0.70 but > 0.50 → BelowThreshold (not discarded)
+    SSC-->>WMA: SignalBelowThresholdEvent { symbol:SWMA, score:0.61 }
+    deactivate SSC
+
+    activate WMA
+    WMA->>WMA: Add SWMA to watchlist with status DEVELOPING
+    deactivate WMA
+
+    ALS-->>User: 🔵 LOW — SWMA flagged as DEVELOPING. Score 6.2/10. Watching for catalyst.
+
+    Note over SIA,User: 12:45 — Next SIA refresh cycle
+
+    activate SIA
+    SIA->>SIA: SWMA squeeze score now 8.1 (Shareville long 79%, price broke 52w high on volume)
+    SIA-->>ORC: SqueezeAccelerationEvent { symbol:SWMA, squeezeScore:8.1 }
+    deactivate SIA
+
+    activate ORC
+    ORC->>ORC: SqueezeScore crossed 8.0 threshold — trigger fresh research
+    ORC-->>RBA: ResearchRequestedEvent { symbols:[SWMA], reason:SQUEEZE_ACCELERATION }
+    deactivate ORC
+
+    activate RBA
+    RBA->>RBA: Fresh research — now includes: breakout above resistance + volume confirmation
+    RBA-->>HYP: ResearchCompleted (updated)
+    deactivate RBA
+
+    activate HYP
+    HYP->>HYP: New thesis: squeeze play — high short float + institutional short + breakout
+    HYP->>HYP: Special exit rule: exit if squeezeScore < 6.0 OR RSI > 80
+    HYP-->>SSC: HypothesisCreated { confidence:0.78, pattern:SHORT_SQUEEZE }
+    deactivate HYP
+
+    SSC-->>RGA: SignalGenerated { score:0.78 }
+    RGA-->>EXA: RiskApproved (smaller size — squeeze plays are volatile)
+    EXA->>EXA: BUY SWMA with squeeze-specific exit rules attached
+
+    ALS-->>User: ✅ SWMA squeeze trade opened. Exit triggers: squeezeScore < 6.0 OR RSI > 80.`,
+},
+
+]; // end DIAGRAMS array
+
+let current = 0;
+
+function show(idx) {
+  current = idx;
+  // update nav
+  document.querySelectorAll('.nav-item').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
+
+  const d = DIAGRAMS[idx];
+  document.getElementById('diagram-title').textContent = d.title;
+  document.getElementById('diagram-desc').textContent  = d.desc;
+
+  // tags
+  const tagRow = document.getElementById('tag-row');
+  tagRow.innerHTML = d.tags.map(([c, t]) => `<span class="tag tag-${c}">${t}</span>`).join('');
+
+  // legend
+  const legendGrid = document.getElementById('legend-grid');
+  if (d.legend !== false) {
+    document.getElementById('legend').style.display = '';
+    legendGrid.innerHTML = ABBREVS.map(([a, n]) =>
+      `<div class="legend-item"><span>${a}</span><span>${n}</span></div>`
+    ).join('');
+  } else {
+    document.getElementById('legend').style.display = 'none';
+  }
+
+  // render
+  const wrap = document.getElementById('diagram-wrap');
+  wrap.innerHTML = '<div id="loading"><div class="spinner"></div>Rendering…</div>';
+
+  setTimeout(async () => {
+    try {
+      const id = 'g' + idx + '_' + Date.now();
+      const { svg } = await mermaid.render(id, d.code);
+      wrap.innerHTML = svg;
+      // make SVG responsive
+      const s = wrap.querySelector('svg');
+      if (s) { s.style.maxWidth = '100%'; s.style.height = 'auto'; }
+    } catch (e) {
+      wrap.innerHTML = `<div style="color:#f87171;padding:20px;font-size:13px;">Render error: ${e.message}</div>`;
+    }
+  }, 50);
+}
+
+// initial render
+show(0);
+</script>
+</body>
+</html>

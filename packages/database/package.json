@@ -1,0 +1,32 @@
+{
+  "name": "@finai/database",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types":  "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build":     "tsc",
+    "dev":       "tsc --watch",
+    "typecheck": "tsc --noEmit",
+    "generate":  "prisma generate",
+    "migrate":   "prisma migrate deploy",
+    "migrate:dev":"prisma migrate dev",
+    "studio":    "prisma studio",
+    "reset":     "prisma migrate reset --force"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "prisma":      "^6.1.0",
+    "typescript":  "^5.7.2"
+  }
+}

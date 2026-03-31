@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir":    "./dist",
+    "rootDir":   "./src",
+    "composite": true,
+    "paths": {
+      "@finai/shared-types": ["../shared-types/src/index.ts"]
+    }
+  },
+  "references": [
+    { "path": "../shared-types" }
+  ],
+  "include":  ["src/**/*"],
+  "exclude":  ["node_modules", "dist"]
+}

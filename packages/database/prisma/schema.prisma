@@ -1,0 +1,671 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// FinAI — Prisma Schema
+// DB: TimescaleDB (PostgreSQL 16 extension)
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+// Note: TimescaleDB extension is enabled by scripts/db-setup.sh before migrations run.
+// Hypertables (price_bars, portfolio_snapshots, event_log) are converted to
+// TimescaleDB hypertables via a separate migration step after initial table creation.
+
+// ── Enums ─────────────────────────────────────────────────────────────────────
+
+enum GoalStatus {
+  PROPOSED
+  APPROVED
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ABANDONED
+}
+
+enum TradeStatus {
+  OPEN
+  CLOSED
+  PARTIAL
+}
+
+enum OrderSide {
+  BUY
+  SELL
+}
+
+enum OrderType {
+  MARKET
+  LIMIT
+  STOP
+  STOP_LIMIT
+}
+
+enum OrderStatus {
+  PENDING
+  PARTIAL
+  FILLED
+  CANCELLED
+  REJECTED
+}
+
+enum PendingActionStatus {
+  PENDING_USER
+  AUTO_APPROVED
+  USER_APPROVED
+  USER_REJECTED
+  EXPIRED
+  EXECUTED
+  CANCELLED
+}
+
+enum ActionType {
+  NEW_ENTRY
+  SCANNER_ENTRY
+  ROUTINE_EXIT
+  TARGET_HIT
+  STOP_HIT
+  TRAILING_STOP_HIT
+  THESIS_INVALIDATED
+  EARNINGS_REDUCTION
+  OVERNIGHT_REDUCTION
+  POSITION_SIZE_ADJUST
+  GOAL_APPROVE
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum AgentStatus {
+  IDLE
+  RUNNING
+  WAITING
+  ERROR
+  DISABLED
+}
+
+enum SignalDirection {
+  LONG
+  SHORT
+  NEUTRAL
+}
+
+// ── Symbol Registry ───────────────────────────────────────────────────────────
+
+model SymbolRegistry {
+  id          String   @id @default(cuid())
+  symbol      String   @unique
+  name        String
+  exchange    String
+  currency    String
+  sector      String?
+  industry    String?
+  aliases     String[] @default([])
+  orderbookId Int?     // Montrose / Avanza integer ID
+  isin        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  watchlistEntries WatchlistEntry[]
+  trades           Trade[]
+
+  @@index([exchange])
+  @@index([isin])
+  @@map("symbol_registry")
+}
+
+// ── Instrument Fundamentals ───────────────────────────────────────────────────
+// Provider-agnostic storage for rich instrument data (key ratios, company info,
+// price snapshots, historical returns). Populated by NordnetDataRefreshService
+// with tiered refresh cadence.
+
+model InstrumentFundamentals {
+  id                    String   @id @default(cuid())
+  symbol                String   @unique
+  provider              String   @default("nordnet")
+
+  // Instrument identity
+  name                  String?
+  longName              String?
+  isin                  String?
+  currency              String?
+  exchange              String?
+  sector                String?
+  instrumentType        String?
+  instrumentGroupType   String?
+  isTradable            Boolean?
+  isShortable           Boolean?
+  issuerName            String?
+  pawnPercentage        Float?
+  iconUrl               String?
+
+  // Key ratios
+  pe                    Float?
+  ps                    Float?
+  eps                   Float?
+  pb                    Float?
+  dividendYield         Float?
+  dividendPerShare      Float?
+
+  // Company info
+  marketCap             Decimal? @db.Decimal(18, 2)
+  dividendDate          DateTime?
+  dividendAmount        Float?
+  dividendCurrency      String?
+  excludingDate         DateTime?
+  reportDate            DateTime?
+  reportType            String?
+  reportDescription     String?
+
+  // Statistical
+  numberOfOwners        Int?
+
+  // Historical returns (stored as percentages from API, e.g. 2.43 = +2.43%)
+  return1d              Float?
+  return1w              Float?
+  return1m              Float?
+  return3m              Float?
+  returnYtd             Float?
+  return1y              Float?
+  return3y              Float?
+  return5y              Float?
+  return10y             Float?
+
+  // Latest price snapshot
+  priceLast             Decimal? @db.Decimal(12, 4)
+  priceOpen             Decimal? @db.Decimal(12, 4)
+  priceClose            Decimal? @db.Decimal(12, 4)
+  priceHigh             Decimal? @db.Decimal(12, 4)
+  priceLow              Decimal? @db.Decimal(12, 4)
+  priceBid              Decimal? @db.Decimal(12, 4)
+  priceAsk              Decimal? @db.Decimal(12, 4)
+  volume                BigInt?
+  turnover              Decimal? @db.Decimal(18, 2)
+  tradingStatus         String?
+
+  // Provider-specific IDs
+  nordnetInstrId        Int?
+  nnxInstrumentId       String?
+  displaySlug           String?
+
+  // Exchange classification
+  exchangeCountry       String?
+  exchangeLists         String[]  @default([])
+
+  // Company profile
+  companyDescription    String?
+
+  // Timestamps
+  updatedAt             DateTime @updatedAt
+  createdAt             DateTime @default(now())
+  priceUpdatedAt        DateTime?
+  fundamentalsUpdatedAt DateTime?
+
+  @@index([exchange])
+  @@index([displaySlug])
+  @@index([sector])
+  @@index([nordnetInstrId])
+  @@index([provider])
+  @@map("instrument_fundamentals")
+}
+
+// ── Trading Goals ─────────────────────────────────────────────────────────────
+
+model TradingGoal {
+  id             String     @id @default(cuid())
+  description    String
+  thesis         String
+  targetSymbols  String[]   @default([])
+  horizon        String     // intraday | swing | position
+  status         GoalStatus @default(PROPOSED)
+  riskParams     Json       // RiskParams
+  activatedAt    DateTime?
+  closedAt       DateTime?
+  pnl            Decimal?   @db.Decimal(12, 2)
+  pnlPct         Decimal?   @db.Decimal(8, 4)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  trades         Trade[]
+  pendingActions PendingAction[]
+  watchlistEntries WatchlistEntry[]
+
+  @@index([status])
+  @@map("trading_goals")
+}
+
+// ── Daily Gameplan ────────────────────────────────────────────────────────────
+
+model DailyGameplan {
+  id             String   @id @default(cuid())
+  date           String   // YYYY-MM-DD
+  marketBias     String   // BULLISH | BEARISH | NEUTRAL | MIXED
+  vixLevel       Decimal  @db.Decimal(6, 2)
+  riskTolerance  String   // HIGH | NORMAL | LOW | MINIMAL
+  maxNewPositions Int
+  sectorFocus    String[] @default([])
+  avoidSectors   String[] @default([])
+  keyLevels      Json     @default("{}")
+  watchlistJson  Json     @default("[]")
+  activeGoalIds  String[] @default([])
+  notes          String   @default("")
+  generatedAt    DateTime @default(now())
+  expiresAt      DateTime
+
+  @@unique([date])
+  @@map("daily_gameplans")
+}
+
+// ── Watchlist ─────────────────────────────────────────────────────────────────
+
+model WatchlistEntry {
+  id           String   @id @default(cuid())
+  symbol       String
+  exchange     String
+  thesis       String
+  entryTrigger String
+  entryPrice   Decimal? @db.Decimal(12, 4)
+  stopPrice    Decimal? @db.Decimal(12, 4)
+  targetPrice  Decimal? @db.Decimal(12, 4)
+  priority     String   @default("MEDIUM") // HIGH | MEDIUM | LOW
+  active       Boolean  @default(true)
+  addedAt      DateTime @default(now())
+  removedAt    DateTime?
+
+  goalId       String?
+  goal         TradingGoal?    @relation(fields: [goalId], references: [id])
+  symbolRef    SymbolRegistry? @relation(fields: [symbol], references: [symbol])
+
+  @@index([symbol, active])
+  @@index([goalId])
+  @@map("watchlist_entries")
+}
+
+// ── Trades ────────────────────────────────────────────────────────────────────
+
+model Trade {
+  id             String      @id @default(cuid())
+  symbol         String
+  goalId         String?
+  status         TradeStatus @default(OPEN)
+  side           OrderSide
+  quantity       Decimal     @db.Decimal(12, 4)
+  avgEntryPrice  Decimal     @db.Decimal(12, 4)
+  avgExitPrice   Decimal?    @db.Decimal(12, 4)
+  realisedPnl    Decimal?    @db.Decimal(12, 2)
+  realisedPct    Decimal?    @db.Decimal(8, 4)
+  currency       String      @default("USD")
+  entryTranches  Json        @default("[]")  // TradeTranche[]
+  exitTranches   Json        @default("[]")  // TradeTranche[]
+  compositePnl   Decimal?    @db.Decimal(12, 2)
+  stopPrice      Decimal?    @db.Decimal(12, 4)
+  targetPrice    Decimal?    @db.Decimal(12, 4)
+  trailingStopPct Decimal?   @db.Decimal(6, 2)
+  thesis         String?
+  exitPlan       Json?       // ExitPlan
+  openedAt       DateTime?
+  closedAt       DateTime?
+  maxDrawdownPct Decimal?    @db.Decimal(6, 2)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  goal       TradingGoal?    @relation(fields: [goalId], references: [id])
+  symbolRef  SymbolRegistry? @relation(fields: [symbol], references: [symbol])
+  orders     Order[]
+  evaluation TradeEvaluation?
+
+  @@index([status])
+  @@index([symbol])
+  @@index([goalId])
+  @@map("trades")
+}
+
+// ── Orders ────────────────────────────────────────────────────────────────────
+
+model Order {
+  id          String      @id @default(cuid())
+  tradeId     String?
+  symbol      String
+  side        OrderSide
+  type        OrderType
+  quantity    Decimal     @db.Decimal(12, 4)
+  filledQty   Decimal?    @db.Decimal(12, 4)
+  limitPrice  Decimal?    @db.Decimal(12, 4)
+  stopPrice   Decimal?    @db.Decimal(12, 4)
+  fillPrice   Decimal?    @db.Decimal(12, 4)
+  status      OrderStatus @default(PENDING)
+  currency    String      @default("USD")
+  brokerOrderId String?
+  clientRef   String?
+  goalId      String?
+  error       String?
+  filledAt    DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  trade Trade? @relation(fields: [tradeId], references: [id])
+
+  @@index([tradeId])
+  @@index([symbol, status])
+  @@index([brokerOrderId])
+  @@map("orders")
+}
+
+// ── Trade Evaluations ─────────────────────────────────────────────────────────
+
+model TradeEvaluation {
+  id               String   @id @default(cuid())
+  tradeId          String   @unique
+  researchQuality  Decimal  @db.Decimal(4, 1)
+  signalQuality    Decimal  @db.Decimal(4, 1)
+  riskDiscipline   Decimal  @db.Decimal(4, 1)
+  executionQuality Decimal  @db.Decimal(4, 1)
+  overallScore     Decimal  @db.Decimal(4, 1)
+  lessons          String[] @default([])
+  evaluatedAt      DateTime @default(now())
+
+  trade Trade @relation(fields: [tradeId], references: [id])
+
+  @@map("trade_evaluations")
+}
+
+// ── Pending Actions (transparency layer) ─────────────────────────────────────
+
+model PendingAction {
+  id                  String              @id @default(cuid())
+  actionType          ActionType
+  status              PendingActionStatus @default(PENDING_USER)
+  description         String
+  rationale           String
+  proposedBy          String              // AgentName
+  symbol              String?
+  payload             Json
+  autoExecuteWindowMs Int                 @default(60000)
+  scheduledFor        DateTime?
+  autoExecuteAt       DateTime?
+  origin              String              @default("agent")
+  batchId             String?             @db.Uuid
+  goalId              String?
+  createdAt           DateTime            @default(now())
+  resolvedAt          DateTime?
+
+  goal TradingGoal? @relation(fields: [goalId], references: [id])
+
+  @@index([status])
+  @@index([goalId])
+  @@index([autoExecuteAt])
+  @@map("pending_actions")
+}
+
+// ── Portfolio Snapshots (TimescaleDB hypertable) ──────────────────────────────
+
+model PortfolioSnapshot {
+  timestamp     DateTime @id @default(now())
+  totalValue    Decimal  @db.Decimal(14, 2)
+  cashBalance   Decimal  @db.Decimal(14, 2)
+  investedValue Decimal  @db.Decimal(14, 2)
+  dailyPnl      Decimal  @db.Decimal(12, 2)
+  dailyPnlPct   Decimal  @db.Decimal(8, 4)
+  totalPnl      Decimal  @db.Decimal(12, 2)
+  drawdownPct   Decimal  @db.Decimal(6, 2)
+  peakValue     Decimal  @db.Decimal(14, 2)
+  currency      String   @default("USD")
+  positionsJson Json     @default("[]")
+
+  @@map("portfolio_snapshots")
+}
+
+// ── Price History (TimescaleDB hypertable) ────────────────────────────────────
+
+model PriceBar {
+  symbol    String
+  timestamp DateTime
+  timeframe String   // 1m | 5m | 15m | 1h | 4h | 1d
+  open      Decimal  @db.Decimal(12, 4)
+  high      Decimal  @db.Decimal(12, 4)
+  low       Decimal  @db.Decimal(12, 4)
+  close     Decimal  @db.Decimal(12, 4)
+  volume    BigInt
+
+  @@id([symbol, timestamp, timeframe])
+  @@index([symbol, timeframe])
+  @@map("price_bars")
+}
+
+// ── Signals ───────────────────────────────────────────────────────────────────
+
+model SignalRecord {
+  id               String         @id @default(cuid())
+  symbol           String
+  direction        SignalDirection
+  confidence       Decimal        @db.Decimal(4, 2)
+  timeframe        String
+  entryPrice       Decimal?       @db.Decimal(12, 4)
+  stopPrice        Decimal?       @db.Decimal(12, 4)
+  targetPrice      Decimal?       @db.Decimal(12, 4)
+  rationale        String
+  technicalDetails String
+  indicators       Json           @default("{}")
+  goalId           String?
+  generatedAt      DateTime       @default(now())
+  expiresAt        DateTime?
+  actedOn          Boolean        @default(false)
+
+  @@index([symbol, generatedAt])
+  @@index([goalId])
+  @@map("signal_records")
+}
+
+// ── Event Log (TimescaleDB hypertable) ────────────────────────────────────────
+
+model EventLog {
+  id            String   @id @default(cuid())
+  type          String   // EventType
+  emitter       String   // AgentName | system | user
+  payload       Json
+  goalId        String?
+  traceId       String?
+  correlationId String?  @db.Uuid
+  cycleId       String?
+  createdAt     DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@index([goalId])
+  @@index([correlationId])
+  @@index([cycleId])
+  @@map("event_log")
+}
+
+// ── Agent Logs ────────────────────────────────────────────────────────────────
+
+model AgentLog {
+  id        String   @id @default(cuid())
+  agentName String
+  level     String   // DEBUG | INFO | WARN | ERROR
+  message   String
+  metadata  Json?
+  goalId    String?
+  traceId   String?
+  cycleId   String?
+  createdAt DateTime @default(now())
+
+  @@index([agentName, createdAt])
+  @@index([level, createdAt])
+  @@index([cycleId])
+  @@map("agent_logs")
+}
+
+// ── LLM Call Log ──────────────────────────────────────────────────────────────
+
+model LlmCallLog {
+  id           String   @id @default(cuid())
+  caller       String
+  taskType     String
+  provider     String
+  model        String
+  inputTokens  Int
+  outputTokens Int
+  latencyMs    Int
+  usedFallback Boolean  @default(false)
+  goalId       String?
+  traceId      String?
+  cycleId      String?
+  createdAt    DateTime @default(now())
+
+  @@index([caller, createdAt])
+  @@index([provider, createdAt])
+  @@index([cycleId])
+  @@map("llm_call_logs")
+}
+
+// ── Alerts ────────────────────────────────────────────────────────────────────
+
+model AlertRecord {
+  id        String        @id @default(cuid())
+  severity  AlertSeverity
+  title     String
+  message   String
+  symbol    String?
+  goalId    String?
+  source    String
+  readAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([severity, createdAt])
+  @@index([readAt])
+  @@map("alerts")
+}
+
+// ── Learned Lessons ───────────────────────────────────────────────────────────
+
+model LearnedLesson {
+  id          String   @id @default(cuid())
+  category    String   // entry | exit | risk | timing | psychology
+  lesson      String
+  sourceTradeId String?
+  confidence  Decimal  @db.Decimal(4, 2)
+  usedCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+  @@map("learned_lessons")
+}
+
+// ── Nordnet News Articles ─────────────────────────────────────────────────────
+// Persisted news articles from Nordnet's public news API. Deduplication by
+// externalId (Nordnet UUID). Article body is lazy-fetched on first read.
+
+model NordnetNewsArticle {
+  id              String   @id @default(cuid())
+  externalId      String   @unique
+  headline        String
+  intro           String?
+  body            String?
+  agencyId        String?
+  agencyName      String?
+  agencyLogoUrl   String?
+  newsType        String?
+  language        String?
+  tags            String[] @default([])
+  symbols         String[] @default([])
+  instrumentData  Json?
+  originalLink    String?
+  publishedAt     DateTime
+  views           Int      @default(0)
+  bodyFetchedAt   DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([publishedAt])
+  @@index([newsType])
+  @@map("nordnet_news_articles")
+}
+
+// ── Shareville Social Pulse ────────────────────────────────────────────────
+// Aggregated discussion metrics per instrument per day. Computed from
+// Shareville thread data for watched instruments during market hours.
+
+model SharevillePulse {
+  id                String   @id @default(cuid())
+  symbol            String
+  instrumentId      Int
+  date              DateTime @db.Date
+  threadCount       Int      @default(0)
+  replyCount        Int      @default(0)
+  uniqueCommenters  Int      @default(0)
+  totalLikes        Int      @default(0)
+  maxLikes          Int      @default(0)
+  highFollowerPosts Int      @default(0)
+  velocityRatio     Float?
+  updatedAt         DateTime @updatedAt
+
+  @@unique([symbol, date])
+  @@index([symbol])
+  @@map("shareville_pulses")
+}
+
+// Notable Shareville posts — only stored when followerCount >= 50,
+// likes >= 5, or replies >= 5. Everything else is discarded.
+
+model SharevillePost {
+  id            String   @id @default(cuid())
+  externalId    String   @unique
+  symbol        String
+  instrumentId  Int
+  username      String
+  followerCount Int      @default(0)
+  message       String
+  likes         Int      @default(0)
+  replies       Int      @default(0)
+  publishedAt   DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([symbol, publishedAt])
+  @@map("shareville_posts")
+}
+
+// ── Cycle Debriefs ─────────────────────────────────────────────────────────
+
+model CycleDebrief {
+  id             String   @id @default(cuid())
+  cycleId        String   @unique
+  cycleNumber    Int
+  marketPhase    String
+  startedAt      DateTime
+  completedAt    DateTime
+  durationMs     Int
+
+  // Structured debrief sections (JSON)
+  gameplan       Json?
+  overnightIntel Json?
+  macroView      Json?
+  sectorView     Json?
+  scannerResults Json?
+  technicalView  Json?
+  researchView   Json?
+  goalProposals  Json?
+  riskView       Json?
+  executionView  Json?
+  monitoringView Json?
+  learningView   Json?
+
+  // Aggregate stats
+  llmCallCount   Int      @default(0)
+  toolCallCount  Int      @default(0)
+  totalTokens    Int      @default(0)
+  agentsActive   Int      @default(0)
+  errorsCount    Int      @default(0)
+
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([cycleNumber])
+  @@map("cycle_debriefs")
+}

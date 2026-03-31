@@ -1,0 +1,32 @@
+{
+  "name": "@finai/market-data",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types":  "./dist/index.d.ts"
+    },
+    "./montrose-session": {
+      "import": "./dist/adapters/montrose-session.js",
+      "types":  "./dist/adapters/montrose-session.d.ts"
+    }
+  },
+  "scripts": {
+    "build":     "tsc",
+    "dev":       "tsc --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@finai/shared-types": "workspace:*",
+    "node-fetch":          "^3.3.2",
+    "undici":              "^7.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "typescript":  "^5.7.2"
+  }
+}

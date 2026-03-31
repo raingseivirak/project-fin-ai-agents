@@ -1,0 +1,28 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir":    "./dist",
+    "rootDir":   "./src",
+    "composite": true,
+    "paths": {
+      "@finai/shared-types": ["../shared-types/src/index.ts"],
+      "@finai/llm-router":   ["../llm-router/src/index.ts"],
+      "@finai/calendar":     ["../calendar/src/index.ts"],
+      "@finai/database":     ["../database/src/index.ts"],
+      "@finai/broker":       ["../broker/src/index.ts"],
+      "@finai/market-data":  ["../market-data/src/index.ts"],
+      "@finai/analytics":    ["../analytics/src/index.ts"]
+    }
+  },
+  "references": [
+    { "path": "../shared-types" },
+    { "path": "../llm-router" },
+    { "path": "../calendar" },
+    { "path": "../database" },
+    { "path": "../broker" },
+    { "path": "../market-data" },
+    { "path": "../analytics" }
+  ],
+  "include":  ["src/**/*"],
+  "exclude":  ["node_modules", "dist", "src/__tests__"]
+}
